@@ -4,13 +4,14 @@ on:
   push:
     paths:
       - scripts/fetch-donor.sh
+      - scripts/audit-donor.sh
       - .github/workflows/donor.yml
 permissions:
   contents: read
 jobs:
   extract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Install extractor
@@ -34,7 +35,15 @@ jobs:
           file work/donor/partitions/*.img | tee partition-report.txt
           du -h work/donor/partitions/*.img | tee -a partition-report.txt
           sha256sum work/donor/partitions/*.img | tee -a partition-report.txt
+      - name: Audit donor filesystems
+        run: |
+          rm -f work/donor/payload.bin
+          sudo apt-get update
+          sudo apt-get install -y erofs-utils binutils-aarch64-linux-gnu
+          bash scripts/audit-donor.sh
       - uses: actions/upload-artifact@v4
         with:
           name: quartz-partition-report
-          path: partition-report.txt
+          path: |
+            partition-report.txt
+            work/audit/donor-audit.json
