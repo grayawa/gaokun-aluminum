@@ -1,0 +1,37 @@
+name: Quartz donor preflight
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/fetch-donor.sh
+      - .github/workflows/donor.yml
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Install extractor
+        run: go install github.com/ssut/payload-dumper-go@v1.3.0
+      - name: Acquire and verify donor
+        run: bash scripts/fetch-donor.sh
+      - name: Extract selected partitions
+        run: |
+          mkdir -p work/donor/partitions
+          payload-dumper-go -p system,system_ext,product -o work/donor/partitions work/donor/payload.bin
+          for p in system system_ext product; do
+            test -s "work/donor/partitions/$p.img"
+          done
+          file work/donor/partitions/*.img | tee partition-report.txt
+          du -h work/donor/partitions/*.img | tee -a partition-report.txt
+          sha256sum work/donor/partitions/*.img | tee -a partition-report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quartz-partition-report
+          path: partition-report.txt
